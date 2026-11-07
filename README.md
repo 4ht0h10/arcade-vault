@@ -1,7 +1,7 @@
 ## Arcade Vault
 
 Es una plataforma para jugar online y competir por la mayor cantidad de puntos.  
-los juegos son un pocco maduritos ya, como yo mismo.
+Los juegos son un pocco maduritos ya pero atractivos, como yo mismo.
 
 Arcade Vault reúne versiones propias de arcades clásicos en una biblioteca que se juega directamente en el navegador, sin instalar nada y sin coste. La idea es recuperar la experiencia de los salones recreativos: elegir un juego, echar una partida rápida y volver a intentarlo para superar tu récord y el de los demás.
 
