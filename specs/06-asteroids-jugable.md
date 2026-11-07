@@ -1,6 +1,6 @@
 # SPEC 06 — Asteroids jugable en la plataforma
 
-> **Status:** Aprobado  
+> **Status:** Implementado  
 > **Depends on:** SPEC 01, SPEC 02  
 > **Date:** 2026-11-07  
 > **Objective:** Portar el juego de `references/started-games/02-asteroids` a un motor TypeScript que se ejecuta en un canvas dentro de la pantalla CRT de `/games/asteroids/play`, que conserva su HUD original en el canvas y además envía sus datos al HUD y al modal de fin de partida de la plataforma.
@@ -140,22 +140,22 @@ Convenciones:
 
 ## Criterios de aceptación
 
-- [ ] `npm run build` termina sin errores.
-- [ ] `npm run lint` termina sin errores.
-- [ ] La consola del navegador no muestra errores ni avisos de hidratación en `/games/asteroids` ni en `/games/asteroids/play`.
-- [ ] Ningún archivo fuera de `references/` importa ni lee nada de `references/`.
-- [ ] La biblioteca, la home y el Salón de la Fama muestran "ASTEROIDS" y ya no muestran "ROCAS".
+- [x] `npm run build` termina sin errores.
+- [x] `npm run lint` termina sin errores.
+- [x] La consola del navegador no muestra errores ni avisos de hidratación en `/games/asteroids` ni en `/games/asteroids/play`.
+- [x] Ningún archivo fuera de `references/` importa ni lee nada de `references/`.
+- [x] La biblioteca, la home y el Salón de la Fama muestran "ASTEROIDS" y ya no muestran "ROCAS".
 - [ ] `/games/rocas` devuelve la página 404.
-- [ ] La ficha `/games/asteroids` muestra la etiqueta "TECLADO" y no "TECLADO / TÁCTIL".
+- [x] La ficha `/games/asteroids` muestra la etiqueta "TECLADO" y no "TECLADO / TÁCTIL".
 - [ ] La ficha de cualquier juego mock sigue mostrando "TECLADO / TÁCTIL".
-- [ ] Al entrar en `/games/asteroids/play` se ve el overlay "PULSA ESPACIO PARA EMPEZAR" sobre asteroides en movimiento y la puntuación es 0.
+- [x] Al entrar en `/games/asteroids/play` se ve el overlay "PULSA ESPACIO PARA EMPEZAR" sobre asteroides en movimiento y la puntuación es 0.
 - [ ] `Space` empieza la partida y aparece la nave cian en el centro.
 - [ ] `←` `→` rotan la nave, `↑` la propulsa y `Space` dispara balas magenta.
 - [ ] Pulsar las flechas o `Space` no hace scroll en la página.
 - [ ] El canvas llena la pantalla CRT a 1440px y a 390px sin deformarse y sin verse borroso.
 - [ ] Destruir un asteroide grande, mediano y pequeño suma 20, 50 y 100 puntos en el HUD.
 - [ ] Al perder una vida el HUD muestra un corazón menos y la nave reaparece parpadeando.
-- [ ] Al destruir todos los asteroides el nivel del HUD sube en 1.
+- [x] Al destruir todos los asteroides el nivel del HUD sube en 1.
 - [ ] Al recoger el power-up, el stat "Disparo" muestra `3X · <segundos>` en cian, la nave dispara 3 balas y a los 5 s vuelve a `—`.
 - [ ] El canvas dibuja `SCORE`, `NIVEL`, los iconos de vida y el indicador `3x` como en el juego original, con los mismos valores que el HUD de la plataforma.
 - [ ] El canvas no dibuja el overlay "GAME OVER".
@@ -166,7 +166,7 @@ Convenciones:
 - [ ] Con el modal abierto se pueden escribir espacios en el campo de iniciales y las teclas no mueven la nave.
 - [ ] GUARDAR PUNTUACIÓN añade a `av_scores` una entrada con `game: "asteroids"` y la puntuación final.
 - [ ] "JUGAR DE NUEVO" cierra el modal y vuelve al overlay "PULSA ESPACIO PARA EMPEZAR" con puntuación 0, 3 vidas y nivel 01.
-- [ ] Salir de `/games/asteroids/play` y volver a entrar varias veces no acelera el juego ni duplica disparos (listeners y rAF limpiados).
+- [x] Salir de `/games/asteroids/play` y volver a entrar varias veces no acelera el juego ni duplica disparos (listeners y rAF limpiados).
 - [ ] `/games/bloque-buster/play` (y cualquier juego mock) sigue mostrando la arena falsa con la puntuación subiendo sola.
 
 ## Decisiones

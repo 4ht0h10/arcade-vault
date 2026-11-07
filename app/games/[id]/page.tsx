@@ -19,7 +19,9 @@ export default function GameDetailPage({ params }: PageProps<"/games/[id]">) {
   );
 }
 
-async function GameDetail({ params }: Pick<PageProps<"/games/[id]">, "params">) {
+async function GameDetail({
+  params,
+}: Pick<PageProps<"/games/[id]">, "params">) {
   const { id } = await params;
   const game = getGame(id);
   if (!game) notFound();
@@ -36,7 +38,7 @@ async function GameDetail({ params }: Pick<PageProps<"/games/[id]">, "params">) 
           <div className="detail-tags">
             <span>{game.cat}</span>
             <span>1 JUGADOR</span>
-            <span>TECLADO / TÁCTIL</span>
+            <span>{game.engine ? "TECLADO" : "TECLADO / TÁCTIL"}</span>
             <span>RETRO 1985</span>
           </div>
           <h2 className="neon-cyan">{game.title}</h2>
@@ -54,7 +56,9 @@ async function GameDetail({ params }: Pick<PageProps<"/games/[id]">, "params">) 
             </div>
             <div>
               <div className="l">Dificultad</div>
-              <div className="v text-yellow! [text-shadow:0_0_6px_rgba(245,255,0,0.5)]!">★ ★ ★ ☆ ☆</div>
+              <div className="v text-yellow! [text-shadow:0_0_6px_rgba(245,255,0,0.5)]!">
+                ★ ★ ★ ☆ ☆
+              </div>
             </div>
           </div>
           <div className="detail-actions">
@@ -76,7 +80,9 @@ async function GameDetail({ params }: Pick<PageProps<"/games/[id]">, "params">) 
               <div className="rk">#{String(r.rank).padStart(2, "0")}</div>
               <div className="pl">
                 {r.name}
-                <div className="text-[10px] tracking-[0.1em] text-ink-faint">{r.date}</div>
+                <div className="text-[10px] tracking-[0.1em] text-ink-faint">
+                  {r.date}
+                </div>
               </div>
               <div className="sc">{r.score.toLocaleString("es-ES")}</div>
             </div>
