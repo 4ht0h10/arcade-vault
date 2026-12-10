@@ -2,6 +2,7 @@
 
 export type GameCategory = "ARCADE" | "PUZZLE" | "SHOOTER" | "VERSUS";
 export type GameColor = "cyan" | "magenta" | "yellow" | "green";
+export type GameEngine = "asteroids";
 
 export type Game = {
   id: string;
@@ -13,6 +14,7 @@ export type Game = {
   color: GameColor;
   best: number;
   plays: string;
+  engine?: GameEngine; // absent = mock game
 };
 
 export type ScoreRow = { rank: number; name: string; score: number; date: string };
@@ -74,15 +76,16 @@ export const GAMES: Game[] = [
     plays: "18.0K",
   },
   {
-    id: "rocas",
-    title: "ROCAS",
+    id: "asteroids",
+    title: "ASTEROIDS",
     short: "Pulveriza asteroides en gravedad cero.",
-    long: "Tu nave triangular flota en vacío absoluto. Dispara y rota para dividir rocas en fragmentos cada vez más pequeños. Cuidado con los OVNIs en el horizonte.",
+    long: "Tu nave triangular flota en un espacio sin bordes. Rota, propulsa y dispara para partir los asteroides en fragmentos cada vez más pequeños. Recoge el núcleo de energía para activar el disparo triple durante unos segundos.",
     cat: "SHOOTER",
     cover: "cover-rocas",
     color: "yellow",
     best: 41200,
     plays: "15.6K",
+    engine: "asteroids",
   },
   {
     id: "ranaria",

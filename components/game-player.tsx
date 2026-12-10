@@ -3,13 +3,43 @@
 import { useEffect, useReducer, useState } from "react";
 import Link from "next/link";
 import type { Game } from "@/lib/games";
+import type { AsteroidsSnapshot, AsteroidsState } from "@/lib/engines/asteroids";
 import { appendScore } from "@/lib/session";
 import { useSession } from "@/components/session-provider";
+import { AsteroidsScreen } from "@/components/asteroids-screen";
 
-type Run = { score: number; lives: number; level: number; paused: boolean; over: boolean; saved: boolean };
-type RunAction = { type: "tick"; points: number } | { type: "togglePause" } | { type: "end" } | { type: "saved" } | { type: "restart" };
+type Run = {
+  score: number;
+  lives: number;
+  level: number;
+  paused: boolean;
+  over: boolean;
+  saved: boolean;
+  // Real engines only
+  engineState: AsteroidsState;
+  tripleShot: number;
+  runId: number;
+};
+type RunAction =
+  | { type: "tick"; points: number }
+  | { type: "sync"; snapshot: AsteroidsSnapshot }
+  | { type: "togglePause" }
+  | { type: "pause" }
+  | { type: "end" }
+  | { type: "saved" }
+  | { type: "restart" };
 
-const NEW_RUN: Run = { score: 0, lives: 3, level: 1, paused: false, over: false, saved: false };
+const NEW_RUN: Run = {
+  score: 0,
+  lives: 3,
+  level: 1,
+  paused: false,
+  over: false,
+  saved: false,
+  engineState: "ready",
+  tripleShot: 0,
+  runId: 0,
+};
 
 function runReducer(run: Run, action: RunAction): Run {
   switch (action.type) {
@@ -19,14 +49,21 @@ function runReducer(run: Run, action: RunAction): Run {
       const level = score % 2500 < 100 ? run.level + 1 : run.level;
       return { ...run, score, level };
     }
+    case "sync": {
+      // The engine owns score, lives and level; pause stays with the platform.
+      const { state, score, lives, level, tripleShot } = action.snapshot;
+      return { ...run, engineState: state, score, lives, level, tripleShot };
+    }
     case "togglePause":
       return { ...run, paused: !run.paused };
+    case "pause":
+      return { ...run, paused: true };
     case "end":
       return { ...run, over: true };
     case "saved":
       return { ...run, saved: true };
     case "restart":
-      return NEW_RUN;
+      return { ...NEW_RUN, runId: run.runId + 1 };
   }
 }
 
@@ -38,10 +75,30 @@ export function GamePlayer({ game }: { game: Game }) {
   const name = editedName ?? user?.name ?? "INVITADO";
 
   useEffect(() => {
-    if (run.over || run.paused) return;
+    if (game.engine || run.over || run.paused) return;
     const t = setInterval(() => dispatch({ type: "tick", points: Math.floor(10 + Math.random() * 90) }), 220);
     return () => clearInterval(t);
-  }, [run.over, run.paused]);
+  }, [game.engine, run.over, run.paused]);
+
+  // Real engines: P / Escape pause, and hiding the tab pauses. Resuming is never automatic.
+  useEffect(() => {
+    if (!game.engine || run.over) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const t = e.target;
+      if (t instanceof HTMLElement && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (e.code === "KeyP") dispatch({ type: "togglePause" });
+      else if (e.code === "Escape") dispatch({ type: "pause" });
+    };
+    const onVisibility = () => {
+      if (document.hidden) dispatch({ type: "pause" });
+    };
+    window.addEventListener("keydown", onKeyDown);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [game.engine, run.over]);
 
   const saveScore = () => {
     appendScore({ game: game.id, score: run.score, name });
@@ -49,7 +106,7 @@ export function GamePlayer({ game }: { game: Game }) {
   };
 
   return (
-    <div className="av-player fade-in">
+    <div className={"av-player fade-in" + (game.engine ? " has-engine" : "")}>
       <div className="player-hud">
         <div className="flex flex-wrap gap-6">
           <div className="hud-stat">
@@ -68,6 +125,12 @@ export function GamePlayer({ game }: { game: Game }) {
             <div className="l">Nivel</div>
             <div className="v">{String(run.level).padStart(2, "0")}</div>
           </div>
+          {game.engine && (
+            <div className="hud-stat">
+              <div className="l">Disparo</div>
+              <div className="v">{run.tripleShot > 0 ? `3X · ${run.tripleShot.toFixed(1)}s` : "—"}</div>
+            </div>
+          )}
         </div>
         <div className="hud-actions">
           <button className="btn yellow" onClick={() => dispatch({ type: "togglePause" })}>
@@ -84,13 +147,31 @@ export function GamePlayer({ game }: { game: Game }) {
 
       <div className="crt">
         <div className="crt-screen">
-          <div className="game-arena">
-            <div className="grid-floor"></div>
-            <div className="enemy e1"></div>
-            <div className="enemy e2"></div>
-            <div className="enemy e3"></div>
-            <div className="player-ship"></div>
-          </div>
+          {game.engine === "asteroids" ? (
+            <AsteroidsScreen
+              paused={run.paused}
+              over={run.over}
+              runId={run.runId}
+              onChange={(snapshot) => dispatch({ type: "sync", snapshot })}
+              onGameOver={() => dispatch({ type: "end" })}
+            />
+          ) : (
+            <div className="game-arena">
+              <div className="grid-floor"></div>
+              <div className="enemy e1"></div>
+              <div className="enemy e2"></div>
+              <div className="enemy e3"></div>
+              <div className="player-ship"></div>
+            </div>
+          )}
+          {game.engine && run.engineState === "ready" && !run.paused && !run.over && (
+            <div className="crt-content crt-start z-5">
+              <div>
+                <div className="pixel neon-cyan text-[18px] sm:text-[22px]">PULSA ESPACIO PARA EMPEZAR</div>
+                <div className="crt-start-keys mono">← → ROTAR · ↑ PROPULSAR · ESPACIO DISPARAR · P PAUSA</div>
+              </div>
+            </div>
+          )}
           {run.paused && (
             <div className="crt-content z-5 bg-black/60">
               <div>
