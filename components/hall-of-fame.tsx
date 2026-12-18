@@ -2,56 +2,74 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { seededScores, type Game } from "@/lib/games";
-import { useSession } from "@/components/session-provider";
+import type { Game } from "@/lib/games";
+import type { LeaderboardRow } from "@/lib/scores";
 
 const TOP_CLASS = [" top1", " top2", " top3"];
 
-export function HallOfFame({ games }: { games: Game[] }) {
-  const { user } = useSession();
+type Props = {
+  games: Game[];
+  leaderboards: Record<string, LeaderboardRow[]>; // top 12 per game id
+};
+
+// One podium place; without a row it shows "—" in name and score.
+function PodiumSlot({
+  row,
+  place,
+}: {
+  row?: LeaderboardRow;
+  place: 1 | 2 | 3;
+}) {
+  const tone = place === 1 ? "gold" : place === 2 ? "silver" : "bronze";
+  return (
+    <div className={"podium-slot " + tone}>
+      {place === 1 && (
+        <div className="pixel text-[9px] tracking-[0.18em] text-gold">
+          CAMPEÓN
+        </div>
+      )}
+      <div className={"rank-num" + (place === 1 ? " mt-1 text-[36px]!" : "")}>
+        {String(place).padStart(2, "0")}
+      </div>
+      <div className="name">{row?.name ?? "—"}</div>
+      <div className={"score" + (place === 1 ? " text-[20px]!" : "")}>
+        {row ? row.score.toLocaleString("es-ES") : "—"}
+      </div>
+      <div className="date">{row?.date ?? " "}</div>
+    </div>
+  );
+}
+
+export function HallOfFame({ games, leaderboards }: Props) {
   const [tab, setTab] = useState(games[0].id);
-  const rows = seededScores(tab.length * 23 + 7, 12);
-  const game = games.find((g) => g.id === tab) ?? games[0];
-  // Mock "your best" row, derived like the template.
-  const youRank = 8 + (tab.length % 4);
-  const youScore = rows[5].score - 2400;
+  const rows = leaderboards[tab] ?? [];
   const [first, second, third] = rows;
 
   return (
     <div className="av-hall fade-in">
       <div className="hall-head">
         <h1>SALÓN DE LA FAMA</h1>
-        <p className="pixel text-[10px]">LOS NOMBRES QUE NUNCA SE BORRAN DE LA PANTALLA</p>
+        <p className="pixel text-[10px]">
+          LOS NOMBRES QUE NUNCA SE BORRAN DE LA PANTALLA
+        </p>
       </div>
 
       <div className="hall-tabs">
         {games.map((g) => (
-          <button key={g.id} className={"chip" + (tab === g.id ? " active" : "")} onClick={() => setTab(g.id)}>
+          <button
+            key={g.id}
+            className={"chip" + (tab === g.id ? " active" : "")}
+            onClick={() => setTab(g.id)}
+          >
             {g.title}
           </button>
         ))}
       </div>
 
       <div className="podium">
-        <div className="podium-slot silver">
-          <div className="rank-num">02</div>
-          <div className="name">{second.name}</div>
-          <div className="score">{second.score.toLocaleString("es-ES")}</div>
-          <div className="date">{second.date}</div>
-        </div>
-        <div className="podium-slot gold">
-          <div className="pixel text-[9px] tracking-[0.18em] text-gold">CAMPEÓN</div>
-          <div className="rank-num mt-1 text-[36px]!">01</div>
-          <div className="name">{first.name}</div>
-          <div className="score text-[20px]!">{first.score.toLocaleString("es-ES")}</div>
-          <div className="date">{first.date}</div>
-        </div>
-        <div className="podium-slot bronze">
-          <div className="rank-num">03</div>
-          <div className="name">{third.name}</div>
-          <div className="score">{third.score.toLocaleString("es-ES")}</div>
-          <div className="date">{third.date}</div>
-        </div>
+        <PodiumSlot row={second} place={2} />
+        <PodiumSlot row={first} place={1} />
+        <PodiumSlot row={third} place={3} />
       </div>
 
       <div className="hall-table">
@@ -61,6 +79,11 @@ export function HallOfFame({ games }: { games: Game[] }) {
           <div>PUNTUACIÓN</div>
           <div>FECHA</div>
         </div>
+        {rows.length === 0 && (
+          <div key={tab + "-empty"} className="tr hall-empty">
+            SIN PUNTUACIONES TODAVÍA
+          </div>
+        )}
         {rows.map((r, i) => (
           <div
             key={tab + r.name}
@@ -73,19 +96,6 @@ export function HallOfFame({ games }: { games: Game[] }) {
             <div className="dt">{r.date}</div>
           </div>
         ))}
-        {user && (
-          <>
-            <div className="tr you-label">▸ TU MEJOR MARCA EN {game.title}</div>
-            <div className="tr you" style={{ animationDelay: `${rows.length * 50 + 50}ms` }}>
-              <div className="rk text-yellow!">#{String(youRank).padStart(2, "0")}</div>
-              <div className="pl text-yellow!">{user.name}</div>
-              <div className="sc text-yellow! [text-shadow:0_0_6px_rgba(245,255,0,0.5)]!">
-                {youScore.toLocaleString("es-ES")}
-              </div>
-              <div className="dt">11/05/2026</div>
-            </div>
-          </>
-        )}
       </div>
 
       <div className="mt-8 text-center">

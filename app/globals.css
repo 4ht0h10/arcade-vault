@@ -978,6 +978,16 @@ a { color: inherit; text-decoration: none; }
   color: var(--yellow); letter-spacing: 0.16em; background: rgba(245,255,0,0.04);
   border-bottom: 1px solid var(--line-2);
 }
+/* empty leaderboard (no saved scores yet) */
+.hall-table .tr.hall-empty {
+  grid-template-columns: 1fr;
+  padding: 28px 18px; text-align: center;
+  font-family: var(--pixel); font-size: 10px; letter-spacing: 0.16em; color: var(--ink-faint);
+}
+.lb-empty {
+  margin: 0; padding: 24px 16px; text-align: center;
+  font-family: var(--pixel); font-size: 9px; letter-spacing: 0.16em; color: var(--ink-faint);
+}
 @keyframes rise {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
