@@ -282,9 +282,14 @@ export function GamePlayer({ game }: { game: Game }) {
                 </div>
                 {saveError && !saving && (
                   <div id="save-msg" role="alert" className="save-msg">
-                    {saveError === "invalid"
-                      ? "INICIALES NO VÁLIDAS · A-Z 0-9 _"
-                      : "NO SE PUDO GUARDAR · REINTENTA"}
+                    {saveError === "invalid" ? (
+                      <>
+                        INICIALES NO VÁLIDAS ·{" "}
+                        <span className="whitespace-nowrap">A-Z 0-9 _</span>
+                      </>
+                    ) : (
+                      "NO SE PUDO GUARDAR · REINTENTA"
+                    )}
                   </div>
                 )}
               </>
