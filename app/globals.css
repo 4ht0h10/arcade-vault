@@ -825,6 +825,19 @@ a { color: inherit; text-decoration: none; }
 }
 .modal .input-row input:focus { border-color: var(--cyan); box-shadow: 0 0 10px rgba(0,245,255,0.35); }
 .modal .actions { display: flex; gap: 10px; justify-content: center; margin-top: 18px; flex-wrap: wrap; }
+/* save feedback in the game-over modal */
+.save-msg {
+  font-family: var(--pixel); font-size: 9px; letter-spacing: 0.12em;
+  color: var(--magenta); text-shadow: 0 0 6px rgba(255,0,110,0.5);
+  margin-top: -2px;
+}
+.save-demo {
+  margin: 22px 0 4px; padding: 12px 14px;
+  border: 1px dashed var(--line);
+  font-family: var(--pixel); font-size: 9px; line-height: 1.7; letter-spacing: 0.12em;
+  color: var(--ink-dim);
+}
+.modal .btn:disabled { opacity: 0.55; cursor: progress; }
 .toast-saved {
   font-family: var(--pixel);
   font-size: 11px;

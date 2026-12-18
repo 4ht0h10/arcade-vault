@@ -1,10 +1,8 @@
-// Mock session + score storage in localStorage. Client-only.
+// Mock session in localStorage. Client-only. Scores live in Supabase (lib/score-actions.ts).
 
 export type SessionUser = { name: string };
-export type SavedScore = { game: string; score: number; name: string; at: number };
 
 const USER_KEY = "av_user";
-const SCORES_KEY = "av_scores";
 
 export function readUser(): SessionUser | null {
   try {
@@ -58,13 +56,4 @@ export function getUserSnapshot(): SessionUser | null {
     cachedUser = readUser();
   }
   return cachedUser;
-}
-
-export function appendScore(entry: Omit<SavedScore, "at">): void {
-  try {
-    const stored = JSON.parse(localStorage.getItem(SCORES_KEY) || "[]");
-    const all: SavedScore[] = Array.isArray(stored) ? stored : [];
-    all.push({ ...entry, at: Date.now() });
-    localStorage.setItem(SCORES_KEY, JSON.stringify(all));
-  } catch {}
 }
