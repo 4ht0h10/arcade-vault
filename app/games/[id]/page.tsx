@@ -2,10 +2,12 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LoadingScreen } from "@/components/loading-screen";
-import { GAMES, getGame, seededScores } from "@/lib/games";
+import { getGame, getGames } from "@/lib/games-data";
+import { getLeaderboard } from "@/lib/scores";
 
-export function generateStaticParams() {
-  return GAMES.map((g) => ({ id: g.id }));
+export async function generateStaticParams() {
+  const games = await getGames();
+  return games.map((g) => ({ id: g.id }));
 }
 
 const TOP_CLASS = [" top1", " top2", " top3"];
@@ -23,10 +25,10 @@ async function GameDetail({
   params,
 }: Pick<PageProps<"/games/[id]">, "params">) {
   const { id } = await params;
-  const game = getGame(id);
+  const game = await getGame(id);
   if (!game) notFound();
 
-  const scores = seededScores(id.length * 17 + 3, 10);
+  const scores = await getLeaderboard(id, 10);
 
   return (
     <div className="av-detail fade-in">
@@ -75,6 +77,9 @@ async function GameDetail({
       <aside>
         <div className="leaderboard">
           <h3>MEJORES PUNTUACIONES</h3>
+          {scores.length === 0 && (
+            <p className="lb-empty">SIN PUNTUACIONES TODAVÍA</p>
+          )}
           {scores.map((r, i) => (
             <div key={r.name} className={"lb-row" + (TOP_CLASS[i] ?? "")}>
               <div className="rk">#{String(r.rank).padStart(2, "0")}</div>

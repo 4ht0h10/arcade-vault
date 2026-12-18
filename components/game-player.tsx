@@ -1,10 +1,13 @@
 "use client";
 
-import { useEffect, useReducer, useState } from "react";
+import { useEffect, useReducer, useState, useTransition } from "react";
 import Link from "next/link";
 import type { Game } from "@/lib/games";
-import type { AsteroidsSnapshot, AsteroidsState } from "@/lib/engines/asteroids";
-import { appendScore } from "@/lib/session";
+import type {
+  AsteroidsSnapshot,
+  AsteroidsState,
+} from "@/lib/engines/asteroids";
+import { saveScore } from "@/lib/score-actions";
 import { useSession } from "@/components/session-provider";
 import { AsteroidsScreen } from "@/components/asteroids-screen";
 
@@ -76,7 +79,11 @@ export function GamePlayer({ game }: { game: Game }) {
 
   useEffect(() => {
     if (game.engine || run.over || run.paused) return;
-    const t = setInterval(() => dispatch({ type: "tick", points: Math.floor(10 + Math.random() * 90) }), 220);
+    const t = setInterval(
+      () =>
+        dispatch({ type: "tick", points: Math.floor(10 + Math.random() * 90) }),
+      220,
+    );
     return () => clearInterval(t);
   }, [game.engine, run.over, run.paused]);
 
@@ -85,7 +92,13 @@ export function GamePlayer({ game }: { game: Game }) {
     if (!game.engine || run.over) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const t = e.target;
-      if (t instanceof HTMLElement && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (
+        t instanceof HTMLElement &&
+        (t.tagName === "INPUT" ||
+          t.tagName === "TEXTAREA" ||
+          t.isContentEditable)
+      )
+        return;
       if (e.code === "KeyP") dispatch({ type: "togglePause" });
       else if (e.code === "Escape") dispatch({ type: "pause" });
     };
@@ -100,9 +113,31 @@ export function GamePlayer({ game }: { game: Game }) {
     };
   }, [game.engine, run.over]);
 
-  const saveScore = () => {
-    appendScore({ game: game.id, score: run.score, name });
-    dispatch({ type: "saved" });
+  // Last failed save, cleared on retry and on a new run. Only games with an engine save.
+  const [saveError, setSaveError] = useState<"invalid" | "error" | null>(null);
+  const [saving, startSaving] = useTransition();
+
+  const onSave = () => {
+    setSaveError(null);
+    startSaving(async () => {
+      try {
+        const result = await saveScore({
+          gameId: game.id,
+          score: run.score,
+          name,
+        });
+        if (result.status === "saved") dispatch({ type: "saved" });
+        else setSaveError(result.status);
+      } catch {
+        // Network failure reaching the Server Action.
+        setSaveError("error");
+      }
+    });
+  };
+
+  const restart = () => {
+    setSaveError(null);
+    dispatch({ type: "restart" });
   };
 
   return (
@@ -128,15 +163,25 @@ export function GamePlayer({ game }: { game: Game }) {
           {game.engine && (
             <div className="hud-stat">
               <div className="l">Disparo</div>
-              <div className="v">{run.tripleShot > 0 ? `3X · ${run.tripleShot.toFixed(1)}s` : "—"}</div>
+              <div className="v">
+                {run.tripleShot > 0
+                  ? `3X · ${run.tripleShot.toFixed(1)}s`
+                  : "—"}
+              </div>
             </div>
           )}
         </div>
         <div className="hud-actions">
-          <button className="btn yellow" onClick={() => dispatch({ type: "togglePause" })}>
+          <button
+            className="btn yellow"
+            onClick={() => dispatch({ type: "togglePause" })}
+          >
             {run.paused ? "REANUDAR" : "PAUSA"}
           </button>
-          <button className="btn magenta" onClick={() => dispatch({ type: "end" })}>
+          <button
+            className="btn magenta"
+            onClick={() => dispatch({ type: "end" })}
+          >
             FIN
           </button>
           <Link href={`/games/${game.id}`} className="btn ghost">
@@ -164,14 +209,21 @@ export function GamePlayer({ game }: { game: Game }) {
               <div className="player-ship"></div>
             </div>
           )}
-          {game.engine && run.engineState === "ready" && !run.paused && !run.over && (
-            <div className="crt-content crt-start z-5">
-              <div>
-                <div className="pixel neon-cyan text-[18px] sm:text-[22px]">PULSA ESPACIO PARA EMPEZAR</div>
-                <div className="crt-start-keys mono">← → ROTAR · ↑ PROPULSAR · ESPACIO DISPARAR · P PAUSA</div>
+          {game.engine &&
+            run.engineState === "ready" &&
+            !run.paused &&
+            !run.over && (
+              <div className="crt-content crt-start z-5">
+                <div>
+                  <div className="pixel neon-cyan text-[18px] sm:text-[22px]">
+                    PULSA ESPACIO PARA EMPEZAR
+                  </div>
+                  <div className="crt-start-keys mono">
+                    ← → ROTAR · ↑ PROPULSAR · ESPACIO DISPARAR · P PAUSA
+                  </div>
+                </div>
               </div>
-            </div>
-          )}
+            )}
           {run.paused && (
             <div className="crt-content z-5 bg-black/60">
               <div>
@@ -192,27 +244,60 @@ export function GamePlayer({ game }: { game: Game }) {
 
       {run.over && (
         <div className="modal-bd">
-          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="game-over-title">
+          <div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="game-over-title"
+          >
             <h2 id="game-over-title">FIN DEL JUEGO</h2>
             <div className="final-label">PUNTUACIÓN FINAL</div>
             <div className="final">{run.score.toLocaleString("es-ES")}</div>
-            {!run.saved ? (
-              <div className="input-row">
-                <input
-                  value={name}
-                  onChange={(e) => setEditedName(e.target.value.toUpperCase().slice(0, 10))}
-                  placeholder="TUS INICIALES"
-                  aria-label="Tus iniciales"
-                />
-                <button className="btn yellow" onClick={saveScore}>
-                  GUARDAR PUNTUACIÓN
-                </button>
+            {!game.engine ? (
+              <div className="save-demo">
+                DEMO · ESTE JUEGO AÚN NO GUARDA PUNTUACIONES
               </div>
+            ) : !run.saved ? (
+              <>
+                <div className="input-row">
+                  <input
+                    value={name}
+                    onChange={(e) =>
+                      setEditedName(e.target.value.toUpperCase().slice(0, 10))
+                    }
+                    placeholder="TUS INICIALES"
+                    aria-label="Tus iniciales"
+                    aria-invalid={saveError === "invalid"}
+                    aria-describedby={saveError ? "save-msg" : undefined}
+                    disabled={saving}
+                  />
+                  <button
+                    className="btn yellow"
+                    onClick={onSave}
+                    disabled={saving}
+                    aria-busy={saving}
+                  >
+                    {saving ? "GUARDANDO…" : "GUARDAR PUNTUACIÓN"}
+                  </button>
+                </div>
+                {saveError && !saving && (
+                  <div id="save-msg" role="alert" className="save-msg">
+                    {saveError === "invalid" ? (
+                      <>
+                        INICIALES NO VÁLIDAS ·{" "}
+                        <span className="whitespace-nowrap">A-Z 0-9 _</span>
+                      </>
+                    ) : (
+                      "NO SE PUDO GUARDAR · REINTENTA"
+                    )}
+                  </div>
+                )}
+              </>
             ) : (
               <div className="toast-saved">▸ PUNTUACIÓN GUARDADA_</div>
             )}
             <div className="actions">
-              <button className="btn" onClick={() => dispatch({ type: "restart" })}>
+              <button className="btn" onClick={restart} disabled={saving}>
                 JUGAR DE NUEVO
               </button>
               <Link href="/games" className="btn magenta">

@@ -1,6 +1,8 @@
 import { LibraryBrowser } from "@/components/library-browser";
+import { getGames } from "@/lib/games-data";
 
-export default function LibraryPage() {
+export default async function LibraryPage() {
+  const games = await getGames();
   return (
     <div className="fade-in">
       <section className="av-hero">
@@ -10,7 +12,7 @@ export default function LibraryPage() {
         </div>
       </section>
 
-      <LibraryBrowser />
+      <LibraryBrowser games={games} />
     </div>
   );
 }
