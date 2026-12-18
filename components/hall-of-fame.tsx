@@ -2,16 +2,16 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { GAMES, seededScores } from "@/lib/games";
+import { seededScores, type Game } from "@/lib/games";
 import { useSession } from "@/components/session-provider";
 
 const TOP_CLASS = [" top1", " top2", " top3"];
 
-export function HallOfFame() {
+export function HallOfFame({ games }: { games: Game[] }) {
   const { user } = useSession();
-  const [tab, setTab] = useState(GAMES[0].id);
+  const [tab, setTab] = useState(games[0].id);
   const rows = seededScores(tab.length * 23 + 7, 12);
-  const game = GAMES.find((g) => g.id === tab) ?? GAMES[0];
+  const game = games.find((g) => g.id === tab) ?? games[0];
   // Mock "your best" row, derived like the template.
   const youRank = 8 + (tab.length % 4);
   const youScore = rows[5].score - 2400;
@@ -25,7 +25,7 @@ export function HallOfFame() {
       </div>
 
       <div className="hall-tabs">
-        {GAMES.map((g) => (
+        {games.map((g) => (
           <button key={g.id} className={"chip" + (tab === g.id ? " active" : "")} onClick={() => setTab(g.id)}>
             {g.title}
           </button>

@@ -2,10 +2,12 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LoadingScreen } from "@/components/loading-screen";
-import { GAMES, getStaticGame, seededScores } from "@/lib/games";
+import { seededScores } from "@/lib/games";
+import { getGame, getGames } from "@/lib/games-data";
 
-export function generateStaticParams() {
-  return GAMES.map((g) => ({ id: g.id }));
+export async function generateStaticParams() {
+  const games = await getGames();
+  return games.map((g) => ({ id: g.id }));
 }
 
 const TOP_CLASS = [" top1", " top2", " top3"];
@@ -23,7 +25,7 @@ async function GameDetail({
   params,
 }: Pick<PageProps<"/games/[id]">, "params">) {
   const { id } = await params;
-  const game = getStaticGame(id);
+  const game = await getGame(id);
   if (!game) notFound();
 
   const scores = seededScores(id.length * 17 + 3, 10);
