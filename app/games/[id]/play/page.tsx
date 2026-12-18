@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { GamePlayer } from "@/components/game-player";
 import { LoadingScreen } from "@/components/loading-screen";
-import { GAMES, getGame } from "@/lib/games";
+import { GAMES, getStaticGame } from "@/lib/games";
 
 export function generateStaticParams() {
   return GAMES.map((g) => ({ id: g.id }));
@@ -19,7 +19,7 @@ export default function GamePlayerPage({ params }: PageProps<"/games/[id]/play">
 
 async function GamePlayerScreen({ params }: Pick<PageProps<"/games/[id]/play">, "params">) {
   const { id } = await params;
-  const game = getGame(id);
+  const game = getStaticGame(id);
   if (!game) notFound();
 
   return <GamePlayer game={game} />;

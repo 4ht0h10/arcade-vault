@@ -31,8 +31,8 @@ Catálogo y puntuaciones van en la misma spec porque `scores.game_id` depende de
 - `lib/games.ts`:
   - Se eliminan `GAMES`, `PLAYERS`, `seededScores` y `ScoreRow`.
   - Se mantienen los tipos `Game`, `GameCategory`, `GameColor` y `GameEngine`, y la constante `CATS`.
-  - `getGames()` y `getGame(id)` leen de Supabase con `'use cache'` y `cacheTag('games')`.
-- `lib/scores.ts`: `getLeaderboard(gameId, limit)` lee de la vista `leaderboard` con `'use cache'` y `cacheTag('scores')`.
+- `lib/games-data.ts` (`import "server-only"`): `getGames()` y `getGame(id)` leen de Supabase con `'use cache'`, `cacheTag('games')` y `cacheLife('hours')`.
+- `lib/scores.ts`: `getLeaderboard(gameId, limit)` lee de la vista `leaderboard` con `'use cache'`, `cacheTag('scores')` y `cacheLife('minutes')`.
 - `lib/score-actions.ts` (`"use server"`): Server Action `saveScore({ gameId, score, name })`:
   - Valida que `name` cumple `^[A-Z0-9_]{1,10}$`.
   - Valida que `score` es entero entre 0 y 9 999 999.
@@ -144,6 +144,8 @@ export type Game = {
   plays: string;
   engine?: GameEngine; // ← engine (null → undefined)
 };
+
+// lib/games-data.ts — solo servidor
 export async function getGames(): Promise<Game[]>; // orden por position
 export async function getGame(id: string): Promise<Game | undefined>;
 
@@ -173,10 +175,11 @@ export function createPublicClient(): SupabaseClient<Database>;
 
 Convenciones:
 
-- Columnas en `snake_case` en la base de datos; el mapeo a `Game` vive solo en `lib/games.ts`.
+- Columnas en `snake_case` en la base de datos; el mapeo a `Game` vive solo en `lib/games-data.ts`.
 - `lib/supabase/public.ts` solo se usa para lecturas públicas (`games`, `leaderboard`), nunca para escribir.
 - `cookies()` y `lib/supabase/server.ts` nunca se llaman dentro de una función con `'use cache'`.
 - Los tags de caché son exactamente `'games'` y `'scores'`.
+- `cacheLife('hours')` para el catálogo y `cacheLife('minutes')` para el ranking. El ranking se invalida al guardar con `updateTag`; el perfil corto cubre inserts hechos fuera de la app.
 - Las validaciones de `saveScore` replican los `check` de la tabla: la base de datos es la última barrera.
 - Empates en el ranking: gana la marca más antigua (`created_at asc`).
 
@@ -185,7 +188,7 @@ Convenciones:
 1. Autenticar el MCP de Supabase si hace falta. Aplicar la migración `0001_games` con `apply_migration` (tabla, RLS, policy SELECT y seed de los 8 juegos) y guardar el mismo SQL en `supabase/migrations/0001_games.sql`. Verificación: `execute_sql` con `select id, position from games order by position` devuelve los 8 juegos en el orden de `GAMES`.
 2. Aplicar `0002_scores` (tabla, índice, RLS, policies y vista `leaderboard`) y guardar `supabase/migrations/0002_scores.sql`. Verificación: `get_advisors` de seguridad sin avisos sobre estas tablas o la vista; un INSERT de prueba como `anon` en `bloque-buster` falla y en `asteroids` funciona (y se borra después).
 3. Generar `lib/supabase/database.types.ts` con `generate_typescript_types` y tipar `server.ts` y `client.ts` con `Database`. Verificación: `npm run build` y `npm run lint` pasan.
-4. Leer en `node_modules/next/dist/docs/` las guías de `use-cache`, `cacheTag`, `updateTag` y `error.js`. Crear `lib/supabase/public.ts`. Añadir `getGames()` y `getGame()` a `lib/games.ts`, manteniendo de momento `GAMES`. Verificación: `npm run build` pasa.
+4. Leer en `node_modules/next/dist/docs/` las guías de `use-cache`, `cacheTag`, `updateTag` y `error.js`. Crear `lib/supabase/public.ts`. Crear `lib/games-data.ts` con `getGames()` y `getGame()`, manteniendo de momento `GAMES` en `lib/games.ts`. Verificación: `npm run build` pasa.
 5. Migrar a `getGames()`/`getGame()` la home, la biblioteca (`games` como prop de `LibraryBrowser`), la ficha, la partida (y sus `generateStaticParams`) y el Salón (`games` como prop de `HallOfFame`). Eliminar `GAMES`. Verificación: todas las pantallas muestran los mismos juegos que antes.
 6. Crear `app/error.tsx` con "VAULT FUERA DE LÍNEA" y REINTENTAR. Verificación: con una URL de Supabase inválida en `.env.local`, `npm run dev` muestra la pantalla de error en `/games`.
 7. Crear `lib/scores.ts` con `getLeaderboard()`. Sustituir `seededScores` en la ficha (top 10) y en el Salón (top 12 por juego, pasado como prop), con el estado vacío y el podio con "—". Eliminar `seededScores`, `PLAYERS` y `ScoreRow`.
@@ -246,6 +249,10 @@ Convenciones:
 - **Sí:** `'use cache'` con `cacheTag('games')` y `cacheTag('scores')`, y `updateTag('scores')` al guardar. Las páginas se prerenderizan y el ranking se actualiza en cuanto se guarda una partida (read-your-own-writes).
 - **Sí:** cliente sin cookies en `lib/supabase/public.ts`. Next prohíbe `cookies()` dentro de `'use cache'`, y el `createClient()` de servidor de la SPEC 05 lo usa.
 - **No:** lectura dinámica en cada visita. Más latencia y sin prerender.
+- **Sí:** lecturas del catálogo en `lib/games-data.ts` con `server-only`, separadas de `lib/games.ts`. Next no permite funciones `'use cache'` en un módulo que importan Client Components, y `LibraryBrowser` importa `CATS`. Decidido durante la implementación (paso 4).
+- **No:** mover los tipos y `CATS` a otro archivo, ni mover `CATS` a `library-browser.tsx`.
+- **Sí:** `cacheLife` explícito (`hours` catálogo, `minutes` ranking), como recomienda la documentación de Next. Decidido durante la implementación (paso 4).
+- **No:** perfil `default` implícito ni `max` en ambos.
 - **Sí:** `app/error.tsx` con REINTENTAR y sin catálogo de respaldo. Duplicar `GAMES` como fallback haría divergir los datos.
 - **Sí:** iniciales `^[A-Z0-9_]{1,10}$`, validadas en la Server Action y en el `check` de la tabla. Coincide con el input actual (mayúsculas, máx. 10).
 - **Sí:** tope de puntuación en 9 999 999. Es un límite de cordura contra valores absurdos, no un anti-trampas.
@@ -266,7 +273,7 @@ Convenciones:
 | Una vista sin `security_invoker` salta la RLS de `scores`                                    | `with (security_invoker = true)` en la migración y revisión con `get_advisors`.                                                                     |
 | `updateTag` no refresca el Salón o la ficha si las lecturas no llevan el tag                 | Tags exactos `'games'` y `'scores'` documentados en Convenciones; criterio de aceptación de "sin reiniciar el servidor".                            |
 | Las APIs de caché o de `error.js` de Next 16.5 difieren de lo conocido                       | Paso 4 obliga a leer `node_modules/next/dist/docs/` antes de escribir código.                                                                       |
-| El mapeo `snake_case` → `Game` introduce errores sutiles (p. ej. `engine` null vs undefined) | Mapeo centralizado en `lib/games.ts` y criterio de que las pantallas muestran los mismos juegos que antes.                                          |
+| El mapeo `snake_case` → `Game` introduce errores sutiles (p. ej. `engine` null vs undefined) | Mapeo centralizado en `lib/games-data.ts` y criterio de que las pantallas muestran los mismos juegos que antes.                                          |
 
 ## Qué **no** entra en esta spec
 
