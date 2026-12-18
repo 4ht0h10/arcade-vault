@@ -1,11 +1,48 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { Game } from "@/lib/games";
-import type { LeaderboardRow } from "@/lib/scores";
+import { toLeaderboardRow, type LeaderboardRow } from "@/lib/leaderboard";
+import { createClient } from "@/lib/supabase/client";
+import { useSession } from "@/components/session-provider";
 
 const TOP_CLASS = [" top1", " top2", " top3"];
+// Same rule as scores.name: other names can never have a row.
+const NAME_RE = /^[A-Z0-9_]{1,10}$/;
+
+// Best score of `name` in `gameId`, read from the browser: the session name
+// lives in localStorage (av_user), so the server cannot know it.
+// null = no session, invalid name, no score or failed query (row hidden).
+function usePlayerBest(gameId: string, name: string | undefined) {
+  const key = name && NAME_RE.test(name) ? `${gameId}:${name}` : null;
+  const [result, setResult] = useState<{
+    key: string;
+    row: LeaderboardRow | null;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!key || !name) return;
+    let cancelled = false;
+    createClient()
+      .from("leaderboard")
+      .select("rank, name, score, created_at")
+      .eq("game_id", gameId)
+      .eq("name", name)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) console.error("TU MEJOR MARCA:", error.message);
+        setResult({ key, row: data ? toLeaderboardRow(data) : null });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [key, gameId, name]);
+
+  // Ignore a result that belongs to a previous tab or name.
+  return key && result?.key === key ? result.row : null;
+}
 
 type Props = {
   games: Game[];
@@ -41,9 +78,12 @@ function PodiumSlot({
 }
 
 export function HallOfFame({ games, leaderboards }: Props) {
+  const { user } = useSession();
   const [tab, setTab] = useState(games[0].id);
   const rows = leaderboards[tab] ?? [];
   const [first, second, third] = rows;
+  const game = games.find((g) => g.id === tab) ?? games[0];
+  const best = usePlayerBest(tab, user?.name);
 
   return (
     <div className="av-hall fade-in">
@@ -96,6 +136,27 @@ export function HallOfFame({ games, leaderboards }: Props) {
             <div className="dt">{r.date}</div>
           </div>
         ))}
+        {best && (
+          <>
+            <div key={tab + "-you-label"} className="tr you-label">
+              ▸ TU MEJOR MARCA EN {game.title}
+            </div>
+            <div
+              key={tab + "-you"}
+              className="tr you"
+              style={{ animationDelay: `${rows.length * 50 + 50}ms` }}
+            >
+              <div className="rk text-yellow!">
+                #{String(best.rank).padStart(2, "0")}
+              </div>
+              <div className="pl text-yellow!">{best.name}</div>
+              <div className="sc text-yellow! [text-shadow:0_0_6px_rgba(245,255,0,0.5)]!">
+                {best.score.toLocaleString("es-ES")}
+              </div>
+              <div className="dt">{best.date}</div>
+            </div>
+          </>
+        )}
       </div>
 
       <div className="mt-8 text-center">
